@@ -1,5 +1,7 @@
 import { createClient } from "../client";
+import { ADD_TRACE_NOTE } from "../constants/serverRequirements";
 import type { ClientFn } from "../types/core";
+import { ensureServerCapability } from "../utils/serverVersionUtils";
 
 export interface TraceNote {
   traceId: string;
@@ -15,6 +17,7 @@ export async function addTraceNote({
   traceNote,
 }: AddTraceNoteParams): Promise<{ id: string }> {
   const client = _client ?? createClient();
+  await ensureServerCapability({ client, requirement: ADD_TRACE_NOTE });
 
   const { data, error } = await client.POST("/v1/trace_notes", {
     body: {

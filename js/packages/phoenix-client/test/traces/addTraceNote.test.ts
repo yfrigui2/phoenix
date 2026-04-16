@@ -1,20 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.unmock("../../src/utils/serverVersionUtils");
+
 import { addTraceNote } from "../../src/traces/addTraceNote";
 
 const mockPOST = vi.fn();
-
-vi.mock("openapi-fetch", () => ({
-  default: () => ({
-    POST: mockPOST.mockResolvedValue({
-      data: {
-        data: { id: "test-trace-note-id-1" },
-      },
-      error: null,
-    }),
-    use: () => {},
-  }),
-}));
 
 describe("addTraceNote", () => {
   beforeEach(() => {
@@ -27,8 +17,16 @@ describe("addTraceNote", () => {
     });
   });
 
+  function makeClient() {
+    return {
+      getServerVersion: async () => [14, 5, 0] as [number, number, number],
+      POST: mockPOST,
+    };
+  }
+
   it("should add a trace note", async () => {
     const result = await addTraceNote({
+      client: makeClient() as never,
       traceNote: {
         traceId: "trace123",
         note: "This is a trace note",
@@ -40,6 +38,7 @@ describe("addTraceNote", () => {
 
   it("should trim trace ID", async () => {
     await addTraceNote({
+      client: makeClient() as never,
       traceNote: {
         traceId: "  trace123  ",
         note: "This is a trace note",
@@ -64,6 +63,7 @@ describe("addTraceNote", () => {
 
     await expect(
       addTraceNote({
+        client: makeClient() as never,
         traceNote: {
           traceId: "missing-trace",
           note: "This will fail",
@@ -80,11 +80,32 @@ describe("addTraceNote", () => {
 
     await expect(
       addTraceNote({
+        client: makeClient() as never,
         traceNote: {
           traceId: "trace123",
           note: "This will fail",
         },
       })
     ).rejects.toThrow("Failed to add trace note: no data returned");
+  });
+
+  it("should fail fast on older Phoenix servers", async () => {
+    const guardedPOST = vi.fn();
+    const mockClient = {
+      getServerVersion: async () => [14, 4, 0] as [number, number, number],
+      POST: guardedPOST,
+    };
+
+    await expect(
+      addTraceNote({
+        client: mockClient as never,
+        traceNote: {
+          traceId: "trace123",
+          note: "This is a trace note",
+        },
+      })
+    ).rejects.toThrow(/requires Phoenix server >= 14\.5\.0/);
+
+    expect(guardedPOST).not.toHaveBeenCalled();
   });
 });
