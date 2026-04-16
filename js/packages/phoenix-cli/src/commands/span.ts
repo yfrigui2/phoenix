@@ -247,6 +247,7 @@ async function spanListHandler(
         client,
         projectIdentifier: projectId,
         spanIds,
+        excludeAnnotationNames: [NOTE_ANNOTATION_NAME],
       });
 
       const annotationsBySpanId = new Map<string, SpanAnnotation[]>();

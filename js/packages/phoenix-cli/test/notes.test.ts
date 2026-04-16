@@ -415,6 +415,12 @@ describe("trace note readback", () => {
     expect(getFetchUrl(fetchMock.mock.calls[2][0])).not.toContain(
       "include_annotation_names=note"
     );
+    expect(getFetchUrl(fetchMock.mock.calls[2][0])).toContain(
+      "exclude_annotation_names=note"
+    );
+    expect(getFetchUrl(fetchMock.mock.calls[3][0])).toContain(
+      "exclude_annotation_names=note"
+    );
     const output = stdoutSpy.mock.calls[0]?.[0];
     const parsedOutput = JSON.parse(String(output));
     expect(parsedOutput.notes).toBeUndefined();
@@ -614,6 +620,124 @@ describe("span note readback", () => {
     );
     const output = stdoutSpy.mock.calls[0]?.[0];
     const parsedOutput = JSON.parse(String(output));
+    expect(parsedOutput[0].notes).toEqual([
+      expect.objectContaining({ id: "span-note-1", name: "note" }),
+    ]);
+  });
+
+  it("keeps note names out of annotations when both note flags are used", async () => {
+    const fetchMock = makeFetchMock([
+      {
+        ok: true,
+        body: {
+          data: {
+            id: "project-default",
+          },
+        },
+      },
+      {
+        ok: true,
+        body: {
+          data: [
+            {
+              name: "root",
+              span_kind: "CHAIN",
+              parent_id: null,
+              status_code: "OK",
+              status_message: "",
+              start_time: "2026-01-13T10:00:00.000Z",
+              end_time: "2026-01-13T10:00:01.000Z",
+              attributes: {},
+              events: [],
+              context: {
+                trace_id: "trace-123",
+                span_id: "span-123",
+              },
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+      {
+        ok: true,
+        body: {
+          data: [
+            {
+              id: "annotation-1",
+              created_at: "2026-01-13T10:00:00.250Z",
+              updated_at: "2026-01-13T10:00:00.250Z",
+              source: "API",
+              user_id: null,
+              name: "correctness",
+              annotator_kind: "HUMAN",
+              result: {
+                label: "correct",
+              },
+              metadata: null,
+              identifier: "annotation:1",
+              span_id: "span-123",
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+      {
+        ok: true,
+        body: {
+          data: [
+            {
+              id: "span-note-1",
+              created_at: "2026-01-13T10:00:00.750Z",
+              updated_at: "2026-01-13T10:00:00.750Z",
+              source: "API",
+              user_id: null,
+              name: "note",
+              annotator_kind: "HUMAN",
+              result: {
+                explanation: "span note text",
+              },
+              metadata: null,
+              identifier: "px-span-note:1",
+              span_id: "span-123",
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+    ]);
+    vi.stubGlobal("fetch", fetchMock);
+    const stdoutSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await createSpanCommand().parseAsync(
+      [
+        "list",
+        "--project",
+        "default",
+        "--include-annotations",
+        "--include-notes",
+        "--format",
+        "raw",
+        ...BASE_ARGS,
+      ],
+      { from: "user" }
+    );
+
+    expect(getFetchUrl(fetchMock.mock.calls[2][0])).toContain(
+      "exclude_annotation_names=note"
+    );
+    expect(getFetchUrl(fetchMock.mock.calls[3][0])).toContain(
+      "include_annotation_names=note"
+    );
+
+    const output = stdoutSpy.mock.calls[0]?.[0];
+    const parsedOutput = JSON.parse(String(output));
+    expect(parsedOutput[0].annotations).toEqual([
+      expect.objectContaining({ id: "annotation-1", name: "correctness" }),
+    ]);
+    expect(parsedOutput[0].annotations).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "note" })])
+    );
     expect(parsedOutput[0].notes).toEqual([
       expect.objectContaining({ id: "span-note-1", name: "note" }),
     ]);

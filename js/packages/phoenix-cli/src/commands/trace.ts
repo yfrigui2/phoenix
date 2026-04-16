@@ -476,6 +476,7 @@ async function traceGetHandler(
         client,
         projectIdentifier: projectId,
         traceIds: resolvedTraceId ? [resolvedTraceId] : [traceId],
+        excludeAnnotationNames: [NOTE_ANNOTATION_NAME],
       });
 
       const spanIds = traceSpans
@@ -485,6 +486,7 @@ async function traceGetHandler(
         client,
         projectIdentifier: projectId,
         spanIds,
+        excludeAnnotationNames: [NOTE_ANNOTATION_NAME],
       });
       attachSpanAnnotationsToSpans(traceSpans, spanAnnotations);
     }
@@ -633,6 +635,7 @@ async function traceListHandler(
         client,
         projectIdentifier: projectId,
         traceIds: traces.map((trace) => trace.traceId),
+        excludeAnnotationNames: [NOTE_ANNOTATION_NAME],
         maxConcurrent: options.maxConcurrent,
       });
       attachTraceAnnotationsToTraces(traces, traceAnnotations);
@@ -646,6 +649,7 @@ async function traceListHandler(
         client,
         projectIdentifier: projectId,
         spanIds,
+        excludeAnnotationNames: [NOTE_ANNOTATION_NAME],
         maxConcurrent: options.maxConcurrent,
       });
       for (const trace of traces) {
